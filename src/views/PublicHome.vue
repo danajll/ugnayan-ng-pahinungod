@@ -12,37 +12,90 @@ import {
   Linkedin
 } from 'lucide-vue-next';
 import { eventService } from '../api/events';
+import api from '../api/client';
 
 const menuopen = ref(false);
 
-const programs = [
-  {
-    category: 'HEALTH',
-    title: 'Bloodletting & Health Outreach',
-    image: '/images/programs/bloodletting.jpg',
-    text: 'Promoting community healthcare and voluntary blood donation drives.'
-  },
-  {
-    category: 'EDUCATION AND TUTORING',
-    title: 'Affirmative Action Program (AAP)',
-    image: '/images/programs/aap.jpg',
-    text: 'Providing intensive tutorial sessions, college admission test preparation, and customized learning materials.'
-  },
-  {
-    category: 'COMMUNITY DEVELOPMENT',
-    title: 'Gurong Pahinungod & Literacy',
-    image: '/images/programs/gurongpahinungod.jpg',
-    text: 'Developing capable volunteers and student teachers for rural schools in Davao Region and BARMM.'
-  }
-];
+const programs = ref([]);
+const programsLoading = ref(true);
+const programsError = ref(null);
 
 const events = ref([]);
-const loading = ref(true);
-const loadError = ref(null);
+const eventsLoading = ref(true);
+const eventsError = ref(null);
+
+// ─── Marketing metadata per backend Program.code ───
+const PROGRAM_DETAILS = {
+  AFFIRMATIVE_ACTION_PROGRAM: {
+    category: 'Education and Tutoring',
+    image: '/images/programs/aap.jpg',
+    description: 'Providing intensive tutorial sessions, college admission test prep, and customized learning materials.',
+  },
+  DISASTER_RISK_REDUCTION: {
+    category: 'Community Development',
+    image: '/images/programs/donation.jpg',
+    description: 'Training communities for disaster preparedness and emergency response.',
+  },
+  TUTORIAL_SERVICE_PROGRAM: {
+    category: 'Education and Tutoring',
+    image: '/images/programs/education.jpg',
+    description: 'Helping communities access learning support and educational activities.',
+  },
+  UP_BARMM_MBHTE_MOU: {
+    category: 'Community Development',
+    image: '/images/programs/bloodletting.jpg',
+    description: 'Peace education and community assistance in the Bangsamoro region.',
+  },
+  TEACHER_DEVELOPMENT_PROGRAM: {
+    category: 'Education and Tutoring',
+    image: '/images/programs/gurongpahinungod.jpg',
+    description: 'Deploying graduate volunteers and student teachers to rural schools in Davao Region and BARMM.',
+  },
+  UGNAYAN_NG_PAHINUNGOD_ONLINE: {
+    category: 'Community Development',
+    image: '/images/programs/education.jpg',
+    description: 'Remote volunteer opportunities for online learning and outreach.',
+  },
+  ENVIRONMENTAL_AWARENESS_PROGRAM: {
+    category: 'Environment',
+    image: '/images/programs/nature.jpg',
+    description: 'Supporting environmental awareness, conservation, and community-led activities.',
+  },
+}
+
+const FALLBACK = {
+  category: 'Community Development',
+  image: '/images/programs/bloodletting.jpg',
+  description: 'A volunteer initiative by Ugnayan ng Pahinungód.',
+}
+
+async function loadPrograms() {
+  programsLoading.value = true;
+  programsError.value = null;
+  try {
+    const { data } = await api.get('/programs/');
+    programs.value = data.map(p => {
+      const meta = PROGRAM_DETAILS[p.code] || FALLBACK;
+      return {
+        id: p.id,
+        code: p.code,
+        title: p.name,
+        category: meta.category,
+        image: meta.image,
+        description: meta.description,
+      };
+    });
+  } catch (err) {
+    programsError.value = err.response?.data?.detail || 'Failed to load programs.';
+    console.error(err);
+  } finally {
+    programsLoading.value = false;
+  }
+}
 
 async function loadEvents() {
-  loading.value = true;
-  loadError.value = null;
+  eventsLoading.value = true;
+  eventsError.value = null;
   try {
     const { data } = await eventService.list();
     const now = new Date();
@@ -52,14 +105,17 @@ async function loadEvents() {
       .slice(0, 6);
     events.value = upcoming;
   } catch (err) {
-    loadError.value = err.response?.data?.detail || 'Failed to load events.';
+    eventsError.value = err.response?.data?.detail || 'Failed to load events.';
     console.error(err);
   } finally {
-    loading.value = false;
+    eventsLoading.value = false;
   }
 }
 
-onMounted(loadEvents);
+onMounted(() => {
+  loadPrograms();
+  loadEvents();
+});
 
 const formatDate = (iso) => {
   if (!iso) return 'Date to be announced';
@@ -107,7 +163,7 @@ const locations = [
 
 <template>
 
-  <div class="site">
+  <div class="site user-site">
 
     <!-- navbar -->
 
@@ -333,45 +389,31 @@ const locations = [
 
         </div>
 
-        <div class="program-grid">
-
+        <div v-if="programsLoading" class="user-program-grid">
+          <p>Loading programs…</p>
+        </div>
+        <div v-else-if="programsError" class="user-program-grid">
+          <p>Failed to load programs: {{ programsError }}</p>
+        </div>
+        <div v-else class="user-program-grid">
           <article
             v-for="program in programs"
-            :key="program.title"
-            class="program-card"
+            :key="program.id"
+            class="user-program-card user-program-page-card"
           >
+            <img :src="program.image" :alt="program.title" />
 
-            <img
-              :src="program.image"
-              :alt="program.title"
-            />
+            <div class="user-program-card-body">
+              <span class="user-eyebrow">{{ program.category }}</span>
+              <h2>{{ program.title }}</h2>
+              <p>{{ program.description }}</p>
 
-            <div class="card-body">
-
-              <span class="card-category">
-                {{ program.category }}
-              </span>
-
-              <h3>
-                {{ program.title }}
-              </h3>
-
-              <p>
-                {{ program.text }}
-              </p>
-
-              <a href="#">
-
+              <RouterLink to="/register" class="user-button user-button-primary">
                 Learn more
-
-                <ArrowUpRight :size="13" />
-
-              </a>
-
+                <ArrowUpRight :size="15" />
+              </RouterLink>
             </div>
-
           </article>
-
         </div>
 
       </section>
@@ -386,7 +428,7 @@ const locations = [
 
         </div>
 
-        <div class="event-grid" v-if="!loading && !loadError">
+        <div class="event-grid" v-if="!eventsLoading && !eventsError">
           <article
             v-for="event in events"
             :key="event.id"
@@ -426,11 +468,11 @@ const locations = [
 
           </article>
         </div>
-        <div v-else-if="loading" class="event-grid">
+        <div v-else-if="eventsLoading" class="event-grid">
           <p>Loading events…</p>
         </div>
         <div v-else class="event-grid">
-          <p>Failed to load events: {{ loadError }}</p>
+          <p>Failed to load events: {{ eventsError }}</p>
         </div>
 
       </section>
