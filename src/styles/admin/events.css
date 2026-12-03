@@ -223,6 +223,28 @@
 }
 
 
+.events-add-button {
+  height: 31px;
+  padding: 0 25px;
+  border: 0;
+  border-radius: 20px;
+  background: #f5f2f2;
+  color: #655e5f;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .5px;
+  white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.events-add-button:hover {
+  background: #ebe8e8;
+}
+
+
 .events-grid {
 
   display: grid;
@@ -1618,4 +1640,163 @@
 
   }
 
+}
+
+/* Admin Event Cards - User Events Style */
+.admin-site .user-event-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 24px;
+}
+
+.admin-site .user-event-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #e8e1df;
+  border-radius: 8px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-site .user-event-card > img {
+  display: block;
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.admin-site .user-event-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.admin-site .user-event-card h2 {
+  margin: 7px 0 5px;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.admin-site .user-event-description {
+  margin: 0 0 12px;
+  color: #716667;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.admin-site .user-event-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.admin-site .user-event-prerequisites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 8px 0;
+  border-top: 1px solid #f0ebea;
+  border-bottom: 1px solid #f0ebea;
+}
+
+.admin-site .user-event-prerequisites span {
+  background: #f1eeed;
+  color: #6f6263;
+  font-size: 9px;
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+
+.admin-site .user-event-lead {
+  padding-top: 8px;
+  color: #65595a;
+  font-size: 9px;
+}
+
+.admin-site .user-event-lead strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #205c4b;
+}
+
+.admin-site .user-event-body .user-eyebrow {
+  color: #720914;
+  font-size: 10px;
+  text-transform: uppercase;
+}
+
+.admin-site .user-event-meta {
+  color: #716667;
+  font-size: 11px;
+}
+
+.admin-site .user-event-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-site .user-event-actions .user-button {
+  width: 100%;
+  font-size: 12px;
+}
+
+.admin-site .user-event-actions .user-button-primary {
+  background: #720914;
+  color: #fff;
+  border: none;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 10px 16px;
+}
+
+.admin-site .user-event-actions .user-button-primary:hover:not(:disabled) {
+  background: #4d0008;
+}
+
+.admin-site .user-event-actions .user-button-primary:disabled {
+  background: #c4b8b9;
+  cursor: not-allowed;
+}
+
+.admin-site .user-event-lead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-site .user-event-status {
+  display: inline-flex;
+  padding: 3px 8px;
+  border-radius: 10px;
+  font-size: 8px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.admin-site .user-event-status.scheduled {
+  background: #e1f3ff;
+  color: #1179b9;
+}
+
+.admin-site .user-event-status.happening-soon {
+  background: #fff0d9;
+  color: #98601b;
+}
+
+.admin-site .user-event-status.happening-now {
+  background: #e4f2e6;
+  color: #1a7a2e;
+}
+
+.admin-site .user-event-status.concluded {
+  background: #fee2e2;
+  color: #b91c1c;
 }

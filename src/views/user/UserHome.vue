@@ -337,10 +337,10 @@ const locations = [
           <div class="user-event-body">
             <span class="user-eyebrow">{{ event.program?.name || 'Program' }}</span>
 
-            <div class="user-event-meta">
-              <CalendarDays :size="12" />
-              {{ formatDate(event.start_datetime) }} · {{ event.location }}
-            </div>
+              <div class="user-event-meta">
+                <CalendarDays :size="12" />
+                {{ formatDate(event.start_datetime) }} · {{ event.location }}
+              </div>
 
             <h2>{{ event.name }}</h2>
             <p class="user-event-description">{{ event.description }}</p>

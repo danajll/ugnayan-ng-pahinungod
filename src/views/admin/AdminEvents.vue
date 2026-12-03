@@ -3,7 +3,8 @@ import { computed, ref, onMounted } from 'vue'
 import {
   Search, ChevronDown, CalendarDays, MapPin, UsersRound,
   Pencil, X, Flag, List, Bold, Italic, SlidersHorizontal,
-  UploadCloud, Trash2, Map, UserRound, Clock3
+  UploadCloud, Trash2, Map, UserRound, Clock3,
+  Users
 } from 'lucide-vue-next'
 import { eventService } from '../../api/events'
 import { lookupService } from '../../api/lookups'
@@ -286,6 +287,14 @@ const formatTimeRemaining = (iso) => {
   return parts.length ? parts.join(' ') : '< 1 min'
 }
 
+const formatDate = (iso) => {
+  if (!iso) return 'Date to be announced'
+  const d = new Date(iso)
+  return d.toLocaleDateString('en-US', {
+    month: 'short', day: 'numeric', year: 'numeric'
+  })
+}
+
 const eventStatusLabel = (e) => {
   if (!e) return ''
   return e.live_status || 'Scheduled'
@@ -350,7 +359,7 @@ const deleteEvent = async () => {
 
 <template>
 
-  <div class="admin-page events-page">
+  <div class="admin-page events-page admin-site">
 
     <div class="events-inner">
 
@@ -519,435 +528,84 @@ const deleteEvent = async () => {
 
       </div>      <!-- event grid -->
 
-      <div class="events-grid">
+      <div class="user-event-grid">
 
 
 
         <!-- event card  -->
 
         <article
-
           v-for="event in filteredEvents"
-
           :key="event.id"
-
-          class="event-card"
-
+          class="user-event-card"
         >
-
-
-
-          <!-- image  -->
-
-          <div class="event-image-wrapper">
-
-            <img
-
-              :src="event.image"
-
-              :alt="event.title"
-
-              class="event-image"
-
-            />
-
-
-
-            <!-- status  -->
-
-            <span
-
-              class="event-status"
-
-              :class="getEventStatus(event).class"
-
-            >
-
-              <span></span>
-
-              {{ getEventStatus(event).label }}
-
-            </span>
-
-
-
-            <!-- time  -->
-
-            <span
-
-              v-if="
-
-                (
-
-                  status === 'Scheduled' ||
-
-                  status === 'Drafts'
-
-                ) &&
-
-                event.time
-
-              "
-
-              class="event-time"
-
-            >
-
-              ◷ {{ event.time }}
-
-            </span>
-
-          </div>
-
-
-
-          <!-- content  -->
-
-          <div class="event-content">
-
-
-
-            <!-- program  -->
-
-            <span class="event-category">
-
-              {{ event.program }}
-
-            </span>
-
-
-
-            <!-- DATE + LOCATION -->
-
-            <div class="event-meta">
-
-              <div>
-
-                <CalendarDays :size="14" />
-
-                <span>
-
-                  {{ event.date }}
-
-                </span>
-
-              </div>
-
-
-
-              <div>
-
-                <MapPin :size="14" />
-
-                <span>
-
-                  {{ event.location }}
-
-                </span>
-
-              </div>
-
+          <img
+            class="user-event-image"
+            :src="event.image"
+            :alt="event.title"
+          />
+
+          <div class="user-event-body">
+            <span class="user-eyebrow">{{ event.program }}</span>
+
+            <div class="user-event-meta">
+              <CalendarDays :size="12" />
+              {{ formatDate(event.start_datetime) }} - {{ event.location }}
             </div>
 
+            <h2>{{ event.title }}</h2>
+            <p class="user-event-description">{{ event.description }}</p>
 
-
-            <!-- title  -->
-
-            <h2 class="event-title">
-
-              {{ event.title }}
-
-            </h2>
-
-
-
-            <!-- description  -->
-
-            <p class="event-description">
-
-              {{ event.description }}
-
-            </p>
-
-
-
-            <!-- quota  -->
-
-            <div class="event-quota">
-
-              <div
-
-                class="event-quota-heading"
-
-              >
-
-                <span>
-
-                  Volunteer Quota
-
+            <div class="user-event-footer">
+              <div class="user-event-prerequisites">
+                <span v-for="tag in event.tags" :key="tag">
+                  {{ tag }}
                 </span>
+              </div>
 
+              <div class="user-event-lead">
                 <strong>
-
-                  {{ event.registered }}
-
-                  /
-
-                  {{ event.quota }}
-
-                  {{ event.quotaLabel }}
-
+                  <Users :size="13" />
+                  {{ event.registered }} / {{ event.quota }} Registered
                 </strong>
-
+                <span class="user-event-status" :class="eventStatusLabel(event).toLowerCase().replace(' ', '-')">
+                  {{ eventStatusLabel(event) }}
+                </span>
               </div>
 
+              <div class="user-event-actions">
+                <button
+                  v-if="event.status === 'Drafts'"
+                  class="user-button user-button-primary"
+                  @click="openEditModal(event)"
+                >
+                  <Pencil :size="15" />
+                  Edit Draft
+                </button>
 
+                <button
+                  v-else
+                  class="user-button user-button-primary"
+                  :class="{ disabled: event.registered >= event.quota }"
+                  @click="openManageModal(event)"
+                >
+                  <UsersRound :size="15" />
+                  Manage
+                </button>
 
-              <div class="event-quota-bar">
-
-                <span
-
-                  :style="{
-
-                    width:
-
-                      `${Math.min(
-
-                        (
-
-                          event.registered /
-
-                          event.quota
-
-                        ) * 100,
-
-                        100
-
-                      )}%`
-
-                  }"
-
-                ></span>
-
+                <button
+                  class="user-button user-button-primary"
+                  @click="openEditModal(event)"
+                >
+                  <Pencil :size="15" />
+                </button>
               </div>
-
             </div>
-
-
-
-            <!-- tags  -->
-
-            <div class="event-tags">
-
-              <span
-
-                v-for="tag in event.tags"
-
-                :key="tag"
-
-              >
-
-                {{ tag }}
-
-              </span>
-
-            </div>
-
-
-
-            <!-- lead  -->
-
-            <div class="event-lead">
-
-              <span>
-
-                Lead:
-
-                {{ event.lead }}
-
-              </span>
-
-
-
-              <strong
-
-                :class="{
-
-                  waitlist:
-
-                    event.registered >=
-
-                    event.quota
-
-                }"
-
-              >
-
-                {{
-
-                  event.registered >=
-
-                  event.quota
-
-                    ? 'Waitlist open'
-
-                    : `${event.quota -
-
-                      event.registered}
-
-                      slots left`
-
-                }}
-
-              </strong>
-
-            </div>
-
-
-
-            <!-- actions  -->
-
-            <div class="event-actions">
-
-
-
-              <!-- draft  -->
-
-              <button
-
-                v-if="
-
-                  event.status === 'Drafts'
-
-                "
-
-                class="event-manage-button draft-button"
-
-                @click="
-
-                  openEditModal(event)
-
-                "
-
-              >
-
-                <Pencil :size="15" />
-
-                Edit Draft
-
-              </button>
-
-
-
-              <!-- normal  -->
-
-              <button
-
-                v-else
-
-                class="event-manage-button"
-
-                :class="{
-
-                  disabled:
-
-                    event.registered >=
-
-                    event.quota
-
-                }"
-
-                @click="openManageModal(event)"
-
-              >
-
-                <UsersRound :size="15" />
-
-                Manage
-
-              </button>
-
-
-
-              <!-- edit  -->
-
-              <button
-
-                class="event-edit-button"
-
-                @click="
-
-                  openEditModal(event)
-
-                "
-
-              >
-
-                <Pencil :size="16" />
-
-              </button>
-
-
-
-              <!-- delete  -->
-
-              <button
-
-                class="event-delete-button"
-
-                @click="
-
-                  openDeleteModal(event)
-
-                "
-
-              >
-
-                <Trash2 :size="16" />
-
-              </button>
-
-            </div>
-
           </div>
-
-        </article>      <!-- add new event -->
-
-        <article
-
-          v-if="
-
-            status === 'Drafts'
-
-          "
-
-          class="event-add-card"
-
-        >
-
-          <button
-
-            @click="
-
-              openCreateModal()
-
-            "
-
-          >
-
-            <span class="add-event-plus">
-
-              +
-
-            </span>
-
-            ADD NEW EVENT
-
-          </button>
-
         </article>
 
-      </div>      <!-- create / edit event modal -->
+      </div>      <!-- event grid -->
+
 
       <div
 
