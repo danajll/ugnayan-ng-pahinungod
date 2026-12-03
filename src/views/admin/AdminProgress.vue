@@ -1,12 +1,13 @@
 <script setup>
-
+import { onMounted, ref } from 'vue'
 import {
   Trophy,
   Medal,
   Star,
   Award
 } from 'lucide-vue-next';
-
+import { volunteerService } from '../../api/volunteers'
+import { eventService } from '../../api/events'
 
 const badges = [
   {
@@ -38,6 +39,29 @@ const badges = [
   }
 ];
 
+const activeVolunteers = ref(0)
+const totalEvents = ref(0)
+const completedEvents = ref(0)
+
+async function loadStats() {
+  try {
+    const [volRes, evRes] = await Promise.all([
+      volunteerService.list(),
+      eventService.list(),
+    ])
+
+    // Count active volunteers (status = ACTIVE)
+    activeVolunteers.value = volRes.data.filter(v => v.status === 'active').length
+
+    // Count total events and completed events
+    totalEvents.value = evRes.data.length
+    completedEvents.value = evRes.data.filter(e => e.live_status === 'Concluded').length
+  } catch (err) {
+    console.error('Failed to load progress stats:', err)
+  }
+}
+
+onMounted(loadStats)
 </script>
 
 
@@ -77,7 +101,7 @@ const badges = [
           </span>
 
           <strong>
-            1,143
+            {{ activeVolunteers }}
           </strong>
 
         </div>
@@ -86,11 +110,11 @@ const badges = [
         <div class="progress-summary-card">
 
           <span>
-            MISSIONS COMPLETED
+            EVENTS HELD
           </span>
 
           <strong>
-            328
+            {{ totalEvents }} | {{ completedEvents }}
           </strong>
 
         </div>
