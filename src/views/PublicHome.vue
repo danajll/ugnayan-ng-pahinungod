@@ -1,6 +1,6 @@
 <script setup>
 
-import { ref } from 'vue';
+import { ref, onMounted } from 'vue';
 
 import {
   Menu,
@@ -11,6 +11,7 @@ import {
   Instagram,
   Linkedin
 } from 'lucide-vue-next';
+import { eventService } from '../api/events';
 
 const menuopen = ref(false);
 
@@ -35,12 +36,44 @@ const programs = [
   }
 ];
 
-const events = Array.from({ length: 6 }, () => ({
-  title: 'Community Health Outreach 2026',
-  date: 'March 03, 2026',
-  location: 'Davao Region',
-  slots: '32 slots left'
-}));
+const events = ref([]);
+const loading = ref(true);
+const loadError = ref(null);
+
+async function loadEvents() {
+  loading.value = true;
+  loadError.value = null;
+  try {
+    const { data } = await eventService.list();
+    const now = new Date();
+    const upcoming = data
+      .filter(e => e.live_status !== 'Concluded' && new Date(e.end_datetime) > now)
+      .sort((a, b) => new Date(a.start_datetime) - new Date(b.start_datetime))
+      .slice(0, 6);
+    events.value = upcoming;
+  } catch (err) {
+    loadError.value = err.response?.data?.detail || 'Failed to load events.';
+    console.error(err);
+  } finally {
+    loading.value = false;
+  }
+}
+
+onMounted(loadEvents);
+
+const formatDate = (iso) => {
+  if (!iso) return 'Date to be announced';
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-US', {
+    month: 'short', day: 'numeric', year: 'numeric'
+  });
+};
+
+const slotsLeft = (event) => {
+  const quota = event.quota || 0;
+  const taken = event.registered_count || 0;
+  return Math.max(quota - taken, 0);
+};
 
 const locations = [
   [
@@ -347,13 +380,16 @@ const locations = [
 
       <section id="events" class="section events-section">
 
-        <h2>Upcoming Events.</h2>
+        <div class="section-heading">
 
-        <div class="event-grid">
+          <h2>Upcoming Events.</h2>
 
+        </div>
+
+        <div class="event-grid" v-if="!loading && !loadError">
           <article
-            v-for="(event, index) in events"
-            :key="index"
+            v-for="event in events"
+            :key="event.id"
             class="event-card"
           >
 
@@ -364,38 +400,37 @@ const locations = [
               </span>
 
               <small>
-                {{ event.slots }}
+                {{ slotsLeft(event) }} slots left
               </small>
 
             </div>
 
             <h3>
-              {{ event.title }}
+              {{ event.name }}
             </h3>
 
             <div class="event-meta">
 
               <CalendarDays :size="12" />
 
-              {{ event.date }} · {{ event.location }}
+              {{ formatDate(event.start_datetime) }} · {{ event.location }}
 
             </div>
 
-            <p>
-              Multi-specialty wellness camp, medical distribution,
-              and hygiene education in partner barangays.
-            </p>
+            <p>{{ event.description }}</p>
 
-            <button>
-
+            <router-link class="event-button" to="/register">
               Sign Up
-
               <ArrowUpRight :size="12" />
-
-            </button>
+            </router-link>
 
           </article>
-
+        </div>
+        <div v-else-if="loading" class="event-grid">
+          <p>Loading events…</p>
+        </div>
+        <div v-else class="event-grid">
+          <p>Failed to load events: {{ loadError }}</p>
         </div>
 
       </section>

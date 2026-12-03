@@ -6,9 +6,21 @@ import { participationService } from '../../api/participations'
 
 // ─── Filters ───
 const search = ref('')
-const region = ref('All locations')
-const dateRange = ref('Any time')
+const region = ref('All Locations')
+const dateRange = ref('All Upcoming')
 const category = ref('All')
+
+// Mindanao cities (matches AdminEvents.vue create form)
+const cities = [
+  'Bayugan City', 'Bislig City', 'Cagayan de Oro City', 'Cotabato City',
+  'Dapitan City', 'Davao City', 'Digos City', 'Dipolog City', 'Gingoog City',
+  'Iligan City', 'Isabela City', 'Kidapawan City', 'Koronadal City',
+  'Lamitan City', 'Mati City', 'Malaybalay City', 'Marawi City',
+  'Oroquieta City', 'Ozamiz City', 'Pagadian City', 'Panabo City',
+  'Samal City', 'Surigao City', 'Tacurong City', 'Tagum City',
+  'Tangub City', 'Tandag City', 'Valencia City', 'Zamboanga City'
+]
+const regions = ['All Locations', ...cities]
 
 // Align with backend EventCategory choices
 const categories = [
@@ -117,26 +129,29 @@ const filteredEvents = computed(() => {
     const matchesCategory = category.value === 'All' || event.category === category.value
 
     const matchesRegion =
-      region.value === 'All locations' ||
-      (event.location || '').toLowerCase().includes(region.value.toLowerCase())
+      region.value === 'All Locations' ||
+      (event.location || '').toLowerCase().includes(region.value.toLowerCase()) ||
+      (event.city || '').toLowerCase().includes(region.value.toLowerCase())
 
     // Exclude concluded events from the volunteer portal
     const matchesNotConcluded = (event.live_status || 'Scheduled') !== 'Concluded'
 
-    // Date filter
+    // Date filter - based on event start_datetime
     let matchesDate = true
-    if (dateRange.value === 'Upcoming') {
-      matchesDate = new Date(event.start_datetime) >= new Date()
+    const now = new Date()
+    const start = new Date(event.start_datetime)
+    const diffDays = (start - now) / (1000 * 60 * 60 * 24)
+    
+    if (dateRange.value === 'All Upcoming') {
+      matchesDate = start >= now
     } else if (dateRange.value === 'This Month') {
-      const now = new Date()
-      const start = new Date(event.start_datetime)
-      matchesDate = start.getMonth() === now.getMonth() &&
-                    start.getFullYear() === now.getFullYear()
-    } else if (dateRange.value === 'Last 7 Days') {
-      const now = new Date()
-      const start = new Date(event.start_datetime)
-      const diff = (now - start) / (1000 * 60 * 60 * 24)
-      matchesDate = diff >= 0 && diff <= 7
+      matchesDate = start >= now &&
+        start.getMonth() === now.getMonth() &&
+        start.getFullYear() === now.getFullYear()
+    } else if (dateRange.value === 'Soon (7 days)') {
+      matchesDate = start >= now && diffDays <= 7
+    } else if (dateRange.value === 'Today') {
+      matchesDate = start.toDateString() === now.toDateString()
     }
 
     return matchesSearch && matchesCategory && matchesRegion && matchesNotConcluded && matchesDate
@@ -204,17 +219,14 @@ async function cancelSignup(eventId) {
       </label>
 
       <select v-model="region" aria-label="Filter by location">
-        <option>All locations</option>
-        <option>Davao Region</option>
-        <option>Davao City</option>
-        <option>South Cotabato</option>
+        <option v-for="r in regions" :key="r" :value="r">{{ r }}</option>
       </select>
 
       <select v-model="dateRange" aria-label="Filter by date">
-        <option>Any time</option>
-        <option>Last 7 Days</option>
+        <option>All Upcoming</option>
         <option>This Month</option>
-        <option>Upcoming</option>
+        <option>Soon (7 days)</option>
+        <option>Today</option>
       </select>
 
       <div class="user-category-tabs">
@@ -340,20 +352,6 @@ async function cancelSignup(eventId) {
     <p v-if="actionError" style="color:#d32f2f; font-size:0.9rem; text-align:center; padding: 12px;">
       {{ actionError }}
     </p>
-
-    <div v-else class="user-empty-state">
-      <Search :size="30" />
-      <h2>No events found</h2>
-      <p>Try changing your search or filters.</p>
-
-      <button
-        class="user-button user-button-outline"
-        type="button"
-        @click="search = ''; region = 'All locations'; category = 'All'"
-      >
-        Clear filters
-      </button>
-    </div>
 
   </section>
 </template>
