@@ -211,10 +211,12 @@ class Event(models.Model):
     end_datetime = models.DateTimeField()
     location = models.CharField(max_length=300, blank=True)
     
-    category = models.CharField(
-        max_length=50,
-        choices=EventCategory.choices,
-        default=EventCategory.HEALTH,
+    program = models.ForeignKey(
+        Program,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="events",
     )
     city = models.CharField(max_length=100, blank=True)
     status = models.CharField(

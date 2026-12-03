@@ -3,7 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { ArrowRight, Search } from 'lucide-vue-next'
 import api from '../../api/client'
 import { eventService } from '../../api/events'
-import { useRoute } from 'vue-router'
+import { useRouter } from 'vue-router'
 
 // ─── Marketing metadata per backend Program.code ───
 const PROGRAM_DETAILS = {
@@ -41,7 +41,7 @@ const PROGRAM_DETAILS = {
     category: 'Community Development',
     image: '/images/programs/education.jpg',
     description: 'Remote volunteer opportunities for online learning and outreach.',
-    eventCategories: [],
+    eventCategories: ['ONLINE'],
   },
   ENVIRONMENTAL_AWARENESS_PROGRAM: {
     category: 'Environment',
@@ -60,31 +60,29 @@ const FALLBACK = {
 
 // ─── State ───
 const search = ref('')
-const category = ref('All programs')
 const programs = ref([])
-const eventsByCategory = ref({})
 const loading = ref(true)
 const loadError = ref(null)
 
-const route = useRoute()
-if (route.query.category) {
-  category.value = route.query.category
-}
+const router = useRouter()
 
-const categories = [
-  'All programs',
-  'Health',
-  'Education and Tutoring',
-  'Community Development',
-  'Environment',
-]
+// ─── Computed ───
+const filteredPrograms = computed(() => {
+  return programs.value.filter(p => {
+    const matchesSearch =
+      `${p.title} ${p.description}`
+        .toLowerCase()
+        .includes(search.value.toLowerCase())
+
+    return matchesSearch
+  })
+})
 
 // ─── Fetch on mount ───
 onMounted(async () => {
   try {
-    const [progRes, eventsRes] = await Promise.all([
+    const [progRes] = await Promise.all([
       api.get('/programs/'),
-      eventService.list(),
     ])
 
     programs.value = progRes.data.map(p => {
@@ -99,15 +97,6 @@ onMounted(async () => {
         eventCategories: meta.eventCategories,
       }
     })
-
-    const now = new Date()
-    const counts = {}
-    for (const ev of eventsRes.data) {
-      if (new Date(ev.start_datetime) < now) continue
-      const cat = ev.category || 'Unknown'
-      counts[cat] = (counts[cat] || 0) + 1
-    }
-    eventsByCategory.value = counts
   } catch (err) {
     loadError.value = err.response?.data?.detail || 'Failed to load programs.'
     console.error(err)
@@ -116,19 +105,9 @@ onMounted(async () => {
   }
 })
 
-const filteredPrograms = computed(() => {
-  return programs.value.filter(p => {
-    const matchesCategory =
-      category.value === 'All programs' || p.category === category.value
-
-    const matchesSearch =
-      `${p.title} ${p.description}`
-        .toLowerCase()
-        .includes(search.value.toLowerCase())
-
-    return matchesCategory && matchesSearch
-  })
-})
+const navigateToEvents = (programId) => {
+  router.push({ path: '/user/events', query: { program: programId } })
+}
 </script>
 
 <template>
@@ -160,17 +139,6 @@ const filteredPrograms = computed(() => {
       </label>
     </div>
 
-    <div class="user-program-tabs">
-      <button
-        v-for="item in categories"
-        :key="item"
-        :class="{ active: category === item }"
-        @click="category = item"
-      >
-        {{ item }}
-      </button>
-    </div>
-
     <!-- Loading -->
     <div v-if="loading" class="user-empty-state">
       <p>Loading programs…</p>
@@ -196,15 +164,16 @@ const filteredPrograms = computed(() => {
           <h2>{{ program.title }}</h2>
           <p>{{ program.description }}</p>
 
-          <RouterLink
+          <button
             v-if="program.eventCategories.length"
-            :to="{ path: '/user/events', query: { category: program.eventCategories[0] } }"
+            @click="navigateToEvents(program.id)"
+            class="user-button user-button-primary"
           >
             Find related events
             <ArrowRight :size="15" />
-          </RouterLink>
+          </button>
 
-          <RouterLink v-else to="/user/events">
+          <RouterLink v-else to="/user/events" class="user-button user-button-primary">
             Browse events
             <ArrowRight :size="15" />
           </RouterLink>
@@ -215,7 +184,7 @@ const filteredPrograms = computed(() => {
     <!-- Empty after filter -->
     <div v-else class="user-empty-state">
       <h2>No programs found</h2>
-      <p>Try another search term or category.</p>
+      <p>Try another search term.</p>
     </div>
   </section>
 </template>

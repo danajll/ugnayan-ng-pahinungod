@@ -49,16 +49,21 @@ class SubjectSerializer(serializers.ModelSerializer):
 class EventSerializer(serializers.ModelSerializer):
     registered_count = serializers.SerializerMethodField()
     capacity_left = serializers.SerializerMethodField()
+    program = ProgramSerializer(read_only=True)
+    program_id = serializers.PrimaryKeyRelatedField(
+        queryset=Program.objects.all(), source="program", write_only=True, required=False, allow_null=True
+    )
 
     class Meta:
         model = Event
         fields = [
             "id", "name", "description", "start_datetime", "end_datetime",
-            "location", "city", "category", "status", "live_status", "quota",
+            "location", "city", "program", "status", "live_status", "quota",
             "prerequisites", "cover_image", "created_at",
             "registered_count", "capacity_left",
+            "program_id",
         ]
-        read_only_fields = ["id", "created_at", "registered_count", "capacity_left", "live_status"]
+        read_only_fields = ["id", "created_at", "registered_count", "capacity_left", "live_status", "program"]
 
     def get_registered_count(self, obj):
         return obj.participations.filter(

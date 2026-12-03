@@ -37,7 +37,7 @@ const daysFromNow = (iso) => {
 const mapEvent = (e) => ({
   id: e.id,
   title: e.name,
-  category: e.category,
+  program: e.program?.name || 'No Program',
   date: formatDate(e.start_datetime),
   start_datetime: e.start_datetime,
   end_datetime: e.end_datetime,
@@ -186,7 +186,7 @@ const filteredVolunteers = computed(() => {
             </div>
 
             <span class="dashboard-event-category">
-              {{ event.category }}
+              {{ event.program }}
             </span>
 
             <h3 class="dashboard-event-title">

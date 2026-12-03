@@ -3,12 +3,14 @@ import { computed, ref, onMounted } from 'vue'
 import { Search, CalendarDays, MapPin, Users } from 'lucide-vue-next'
 import { eventService } from '../../api/events'
 import { participationService } from '../../api/participations'
+import { lookupService } from '../../api/lookups'
+import { useRoute } from 'vue-router'
 
 // ─── Filters ───
 const search = ref('')
 const region = ref('All Locations')
 const dateRange = ref('All Upcoming')
-const category = ref('All')
+const program = ref('All Programs')
 
 // Mindanao cities (matches AdminEvents.vue create form)
 const cities = [
@@ -21,16 +23,9 @@ const cities = [
   'Tangub City', 'Tandag City', 'Valencia City', 'Zamboanga City'
 ]
 const regions = ['All Locations', ...cities]
+const programs = ref([])
 
-// Align with backend EventCategory choices
-const categories = [
-  { label: 'All',                value: 'All' },
-  { label: 'Health',             value: 'HEALTH' },
-  { label: 'Education',          value: 'EDUCATION & LITERACY' },
-  { label: 'Environment',        value: 'ENVIRONMENT & ECOLOGY' },
-  { label: 'NSTP / CWTS',        value: 'NSTP / CWTS' },
-  { label: 'IP',                 value: 'INDIGENOUS PEOPLES (IP)' },
-]
+const route = useRoute()
 
 // ─── State ───
 const events = ref([])
@@ -56,12 +51,14 @@ async function loadAll() {
   loading.value = true
   loadError.value = null
   try {
-    const [evRes, partRes] = await Promise.all([
+    const [evRes, partRes, progRes] = await Promise.all([
       eventService.list(),
       participationService.myParticipations(),
+      lookupService.programs(),
     ])
     events.value = evRes.data
     participations.value = partRes.data
+    programs.value = progRes.data
   } catch (err) {
     loadError.value = err.response?.data?.detail || 'Failed to load events.'
     console.error(err)
@@ -70,12 +67,28 @@ async function loadAll() {
   }
 }
 
-onMounted(loadAll)
+async function loadPrograms() {
+  try {
+    const { data } = await lookupService.programs()
+    programs.value = data
+  } catch (err) {
+    console.error('Failed to load programs:', err)
+  }
+}
+
+onMounted(async () => {
+  // Read program filter from query params
+  if (route.query.program) {
+    program.value = parseInt(route.query.program, 10)
+  }
+  await loadAll()
+  await loadPrograms()
+})
 
 // ─── Helpers ───
-const categoryLabel = (value) => {
-  const c = categories.find(x => x.value === value)
-  return c ? c.label : value
+const programLabel = (id) => {
+  const p = programs.value.find(x => x.id === id)
+  return p ? p.name : id
 }
 
 const slotsLeft = (event) => {
@@ -126,7 +139,7 @@ const filteredEvents = computed(() => {
       event.name, event.location, event.description
     ].some(f => (f || '').toLowerCase().includes(s))
 
-    const matchesCategory = category.value === 'All' || event.category === category.value
+    const matchesProgram = program.value === 'All Programs' || event.program?.id === program.value
 
     const matchesRegion =
       region.value === 'All Locations' ||
@@ -154,7 +167,7 @@ const filteredEvents = computed(() => {
       matchesDate = start.toDateString() === now.toDateString()
     }
 
-    return matchesSearch && matchesCategory && matchesRegion && matchesNotConcluded && matchesDate
+    return matchesSearch && matchesProgram && matchesRegion && matchesNotConcluded && matchesDate
   })
 })
 
@@ -229,17 +242,10 @@ async function cancelSignup(eventId) {
         <option>Today</option>
       </select>
 
-      <div class="user-category-tabs">
-        <button
-          v-for="cat in categories"
-          :key="cat.value"
-          type="button"
-          :class="{ active: category === cat.value }"
-          @click="category = cat.value"
-        >
-          {{ cat.label }}
-        </button>
-      </div>
+      <select v-model="program" aria-label="Filter by program" class="user-program-filter">
+        <option value="All Programs">All Programs</option>
+        <option v-for="p in programs" :key="p.id" :value="p.id">{{ p.name }}</option>
+      </select>
     </div>
 
     <div class="user-results-line">
@@ -272,9 +278,9 @@ async function cancelSignup(eventId) {
         <div class="user-event-body">
           <span
             class="user-category-pill"
-            :class="`category-${(event.category || '').toLowerCase().replace(/[^a-z]/g, '-')}`"
+            :class="`category-${(event.program?.name || '').toLowerCase().replace(/[^a-z]/g, '-')}`"
           >
-            {{ categoryLabel(event.category) }}
+            {{ programLabel(event.program?.id || '') }}
           </span>
 
           <span
@@ -343,7 +349,7 @@ async function cancelSignup(eventId) {
       <button
         class="user-button user-button-outline"
         type="button"
-        @click="search = ''; region = 'All locations'; category = 'All'; dateRange = 'Any time'"
+        @click="search = ''; region = 'All Locations'; program = 'All Programs'; dateRange = 'All Upcoming'"
       >
         Clear filters
       </button>

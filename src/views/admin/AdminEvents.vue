@@ -6,13 +6,14 @@ import {
   UploadCloud, Trash2, Map, UserRound, Clock3
 } from 'lucide-vue-next'
 import { eventService } from '../../api/events'
+import { lookupService } from '../../api/lookups'
 
 // ─── UI state ───
 const search = ref('')
 const region = ref('All Locations')
 const regionOpen = ref(false)
 const status = ref('All')
-const category = ref('ALL MISSIONS')
+const program = ref('All Programs')
 
 const cities = [
   'Bayugan City', 'Bislig City', 'Cagayan de Oro City', 'Cotabato City',
@@ -23,13 +24,9 @@ const cities = [
   'Samal City', 'Surigao City', 'Tacurong City', 'Tagum City',
   'Tangub City', 'Tandag City', 'Valencia City', 'Zamboanga City'
 ]
-// Region filter now matches the event creation form: Mindanao cities only.
 const regions = ['All Locations', ...cities]
 const statuses = ['All', 'Published', 'Scheduled', 'Drafts']
-const categories = [
-  'ALL MISSIONS', 'HEALTH', 'EDUCATION & LITERACY',
-  'ENVIRONMENT & ECOLOGY', 'NSTP / CWTS', 'INDIGENOUS PEOPLES (IP)'
-]
+const programs = ref([])
 const selectRegion = (item) => { region.value = item; regionOpen.value = false }
 
 // ─── API state ───
@@ -41,7 +38,8 @@ const loadError = ref(null)
 const mapEvent = (e) => ({
   id: e.id,
   title: e.name,
-  category: e.category,
+  program: e.program?.name || 'No Program',
+  programId: e.program?.id || null,
   date: new Date(e.start_datetime).toLocaleDateString('en-US', {
     month: 'short', day: 'numeric', year: 'numeric'
   }),
@@ -81,7 +79,19 @@ async function refreshEvents() {
   }
 }
 
-onMounted(refreshEvents)
+onMounted(async () => {
+  await refreshEvents()
+  await loadPrograms()
+})
+
+async function loadPrograms() {
+  try {
+    const { data } = await lookupService.programs()
+    programs.value = data
+  } catch (err) {
+    console.error('Failed to load programs:', err)
+  }
+}
 
 // ─── Filtering ───
 const filteredEvents = computed(() => {
@@ -92,9 +102,9 @@ const filteredEvents = computed(() => {
       event.location.toLowerCase().includes(s) ||
       event.lead.toLowerCase().includes(s)
     const matchesStatus = status.value === 'All' || event.status === status.value
-    const matchesCategory = category.value === 'ALL MISSIONS' || event.category === category.value
+    const matchesProgram = program.value === 'All Programs' || event.programId === program.value
     const matchesRegion = region.value === 'All Locations' || event.region === region.value
-    return matchesSearch && matchesStatus && matchesCategory && matchesRegion
+    return matchesSearch && matchesStatus && matchesProgram && matchesRegion
   })
 })
 
@@ -131,7 +141,7 @@ const editingEvent = ref(null)
 
 const emptyEvent = () => ({
   title: '',
-  category: 'HEALTH',
+  program: null,
   description: '',
   startDate: '',
   endDate: '',
@@ -173,7 +183,7 @@ const openEditModal = (event) => {
   const toDateInput = (iso) => iso ? iso.slice(0, 10) : ''
   newEvent.value = {
     title: event.title,
-    category: event.category,
+    program: event.program?.id || null,
     description: event.description,
     startDate: toDateInput(event.start_datetime),
     endDate: toDateInput(event.end_datetime),
@@ -209,18 +219,21 @@ const buildPayload = () => {
     scheduled: 'Scheduled',
     published: 'Published',
   }
-  return {
+  const payload = {
     name: newEvent.value.title || 'Untitled Mission',
     description: newEvent.value.description,
     location: newEvent.value.venue,
     city: newEvent.value.city,
-    category: newEvent.value.category,
     status: statusMap[newEvent.value.publicationState] || 'Drafts',
     quota: Number(newEvent.value.quota) || 0,
     prerequisites: newEvent.value.prerequisites,
     start_datetime: toIso(newEvent.value.startDate, '08:00:00'),
     end_datetime: toIso(newEvent.value.endDate || newEvent.value.startDate, '17:00:00'),
   }
+  if (newEvent.value.program) {
+    payload.program_id = newEvent.value.program
+  }
+  return payload
 }
 
 const saveEvent = async () => {
@@ -482,34 +495,26 @@ const deleteEvent = async () => {
         <span>+</span> Add Event  <!-- MAKE THIS LOOK BETTER LATER -->
       </button>
 
-      </div>      <!-- category filters -->
+      </div>      <!-- program filters -->
 
       <div class="events-categories">
 
         <button
-
-          v-for="item in categories"
-
-          :key="item"
-
-          :class="{
-
-            active:
-
-              category === item
-
-          }"
-
-          @click="
-
-            category = item
-
-          "
-
+          :class="{ active: program === 'All Programs' }"
+          @click="program = 'All Programs'"
         >
+          All Programs
+        </button>
 
-          {{ item }}
-
+        <button
+          v-for="item in programs"
+          :key="item.id"
+          :class="{
+            active: program === item.id
+          }"
+          @click="program = item.id"
+        >
+          {{ item.name }}
         </button>
 
       </div>      <!-- event grid -->
@@ -602,11 +607,11 @@ const deleteEvent = async () => {
 
 
 
-            <!-- category  -->
+            <!-- program  -->
 
             <span class="event-category">
 
-              {{ event.category }}
+              {{ event.program }}
 
             </span>
 
@@ -1134,7 +1139,8 @@ const deleteEvent = async () => {
 
 
 
-                <!-- category  -->
+
+                <!-- program  -->
 
                 <div
 
@@ -1144,12 +1150,11 @@ const deleteEvent = async () => {
 
                   <label>
 
-                    Category Track
+                    Program
 
                     <span></span>
 
                   </label>
-
 
 
                   <div
@@ -1164,7 +1169,7 @@ const deleteEvent = async () => {
 
                       v-model="
 
-                        newEvent.category
+                        newEvent.program
 
                       "
 
@@ -1172,51 +1177,25 @@ const deleteEvent = async () => {
 
                       <option
 
-                        value="HEALTH"
+                        value=""
 
                       >
 
-                        Health Outreach
+                        Select a program
 
                       </option>
 
                       <option
 
-                        value="EDUCATION & LITERACY"
+                        v-for="p in programs"
+
+                        :key="p.id"
+
+                        :value="p.id"
 
                       >
 
-                        Education & Literacy
-
-                      </option>
-
-                      <option
-
-                        value="ENVIRONMENT & ECOLOGY"
-
-                      >
-
-                        Environment & ECOLOGY
-
-                      </option>
-
-                      <option
-
-                        value="NSTP / CWTS"
-
-                      >
-
-                        NSTP / CWTS
-
-                      </option>
-
-                      <option
-
-                        value="INDIGENOUS PEOPLES (IP)"
-
-                      >
-
-                        Indigenous Peoples (IP)
+                        {{ p.name }}
 
                       </option>
 
@@ -1836,13 +1815,32 @@ const deleteEvent = async () => {
                     </button>
 
                   </div>
-
                 </div>
 
 
+                
 
-                <!-- cover banner  -->
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!-- cover banner  -->
                 <div
 
                   class="event-form-field"
