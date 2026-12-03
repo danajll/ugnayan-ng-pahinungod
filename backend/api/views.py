@@ -450,6 +450,7 @@ def me_view(request):
                 "identifier": volunteer.volunteer_identifier,
                 "full_name": volunteer.full_name,
                 "affiliation_type": volunteer.affiliation_type,
+                "programs": list(volunteer.programs.values_list("code", flat=True)),
             }
             if volunteer else None
         ),

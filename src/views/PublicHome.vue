@@ -428,50 +428,40 @@ const locations = [
 
         </div>
 
-        <div class="event-grid" v-if="!eventsLoading && !eventsError">
+        <div class="user-event-grid" v-if="!eventsLoading && !eventsError">
           <article
             v-for="event in events"
             :key="event.id"
-            class="event-card"
+            class="user-event-card"
           >
+            <img
+              class="user-event-image"
+              :src="event.cover_image || '/images/programs/bloodletting.jpg'"
+              :alt="event.name"
+            />
 
-            <div class="event-top">
+            <div class="user-event-body">
+              <span class="user-eyebrow">{{ event.program?.name || 'Program' }}</span>
 
-              <span>
-                EVENT DETAILS
-              </span>
+              <div class="user-event-meta">
+                <CalendarDays :size="12" />
+                {{ formatDate(event.start_datetime) }} · {{ event.location }}
+              </div>
 
-              <small>
-                {{ slotsLeft(event) }} slots left
-              </small>
+              <h2>{{ event.name }}</h2>
+              <p class="user-event-description">{{ event.description }}</p>
 
+              <router-link to="/register" class="user-button user-button-primary">
+                See Event
+                <ArrowUpRight :size="15" />
+              </router-link>
             </div>
-
-            <h3>
-              {{ event.name }}
-            </h3>
-
-            <div class="event-meta">
-
-              <CalendarDays :size="12" />
-
-              {{ formatDate(event.start_datetime) }} · {{ event.location }}
-
-            </div>
-
-            <p>{{ event.description }}</p>
-
-            <router-link class="event-button" to="/register">
-              Sign Up
-              <ArrowUpRight :size="12" />
-            </router-link>
-
           </article>
         </div>
-        <div v-else-if="eventsLoading" class="event-grid">
+        <div v-else-if="eventsLoading" class="user-event-grid">
           <p>Loading events…</p>
         </div>
-        <div v-else class="event-grid">
+        <div v-else class="user-event-grid">
           <p>Failed to load events: {{ eventsError }}</p>
         </div>
 

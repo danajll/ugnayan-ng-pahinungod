@@ -4,6 +4,7 @@ import { Search, CalendarDays, MapPin, Users } from 'lucide-vue-next'
 import { eventService } from '../../api/events'
 import { participationService } from '../../api/participations'
 import { lookupService } from '../../api/lookups'
+import { meService } from '../../api/me'
 import { useRoute } from 'vue-router'
 
 // ─── Filters ───
@@ -24,6 +25,7 @@ const cities = [
 ]
 const regions = ['All Locations', ...cities]
 const programs = ref([])
+const userProgramCodes = ref([])
 
 const route = useRoute()
 
@@ -51,14 +53,17 @@ async function loadAll() {
   loading.value = true
   loadError.value = null
   try {
-    const [evRes, partRes, progRes] = await Promise.all([
+    const [evRes, partRes, progRes, meRes] = await Promise.all([
       eventService.list(),
       participationService.myParticipations(),
       lookupService.programs(),
+      meService.get(),
     ])
     events.value = evRes.data
     participations.value = partRes.data
     programs.value = progRes.data
+    // Extract user's program codes from me endpoint
+    userProgramCodes.value = meRes.data?.volunteer?.programs || []
   } catch (err) {
     loadError.value = err.response?.data?.detail || 'Failed to load events.'
     console.error(err)
@@ -82,7 +87,6 @@ onMounted(async () => {
     program.value = parseInt(route.query.program, 10)
   }
   await loadAll()
-  await loadPrograms()
 })
 
 // ─── Helpers ───
@@ -139,7 +143,12 @@ const filteredEvents = computed(() => {
       event.name, event.location, event.description
     ].some(f => (f || '').toLowerCase().includes(s))
 
-    const matchesProgram = program.value === 'All Programs' || event.program?.id === program.value
+    const matchesProgram =
+      program.value === 'All Programs'
+        ? true
+        : program.value === 'My Programs'
+          ? userProgramCodes.value.includes(event.program?.code)
+          : event.program?.id === program.value
 
     const matchesRegion =
       region.value === 'All Locations' ||
@@ -244,6 +253,7 @@ async function cancelSignup(eventId) {
 
       <select v-model="program" aria-label="Filter by program" class="user-program-filter">
         <option value="All Programs">All Programs</option>
+        <option value="My Programs">Events in Programs I'm In</option>
         <option v-for="p in programs" :key="p.id" :value="p.id">{{ p.name }}</option>
       </select>
     </div>
@@ -276,68 +286,51 @@ async function cancelSignup(eventId) {
         />
 
         <div class="user-event-body">
-          <span
-            class="user-category-pill"
-            :class="`category-${(event.program?.name || '').toLowerCase().replace(/[^a-z]/g, '-')}`"
-          >
-            {{ programLabel(event.program?.id || '') }}
-          </span>
+          <span class="user-eyebrow">{{ event.program?.name || 'Program' }}</span>
 
-          <span
-            class="user-event-status"
-            :class="getEventStatus(event).class"
-          >
-            {{ getEventStatus(event).label }}
-          </span>
-
-          <p class="user-event-meta">
-            <CalendarDays :size="13" />
-            {{ formatDate(event.start_datetime) }}
-          </p>
-
-          <p class="user-event-meta">
-            <MapPin :size="13" />
-            {{ event.location || 'Location to be announced' }}
-          </p>
+          <div class="user-event-meta">
+            <CalendarDays :size="12" />
+            {{ formatDate(event.start_datetime) }} · {{ event.location || 'Location to be announced' }}
+          </div>
 
           <h2>{{ event.name }}</h2>
           <p class="user-event-description">{{ event.description }}</p>
 
-          <div class="user-event-tags">
-            <span v-for="tag in (event.prerequisites || [])" :key="tag">
-              {{ tag }}
-            </span>
+          <div class="user-event-footer">
+            <div class="user-event-prerequisites">
+              <span v-for="tag in (event.prerequisites || [])" :key="tag">
+                {{ tag }}
+              </span>
+            </div>
+
+            <div class="user-event-lead">
+              <span v-if="isJoined(event.id)">✅ You are registered</span>
+              <strong v-else>
+                <Users :size="13" />
+                {{ slotsLeft(event) }} slots left
+              </strong>
+            </div>
+
+            <button
+              v-if="!isJoined(event.id)"
+              class="user-button user-button-primary"
+              type="button"
+              :disabled="busyEventId === event.id || slotsLeft(event) <= 0 || !isJoinable(event)"
+              @click="joinEvent(event.id)"
+            >
+              {{ busyEventId === event.id ? 'Joining…' : (slotsLeft(event) <= 0 ? 'Fully Booked' : !isJoinable(event) ? 'Sign-ups Closed' : 'Be a Volunteer') }}
+            </button>
+
+            <button
+              v-else
+              class="user-button user-button-outline"
+              type="button"
+              :disabled="busyEventId === event.id"
+              @click="cancelSignup(event.id)"
+            >
+              {{ busyEventId === event.id ? 'Cancelling…' : 'Cancel Signup' }}
+            </button>
           </div>
-
-          <div class="user-event-lead">
-            <span>
-              {{ isJoined(event.id) ? '✅ You are registered' : '' }}
-            </span>
-            <strong>
-              <Users :size="13" />
-              {{ slotsLeft(event) }} slots left
-            </strong>
-          </div>
-
-          <button
-            v-if="!isJoined(event.id)"
-            class="user-button user-button-primary"
-            type="button"
-            :disabled="busyEventId === event.id || slotsLeft(event) <= 0 || !isJoinable(event)"
-            @click="joinEvent(event.id)"
-          >
-            {{ busyEventId === event.id ? 'Joining…' : (slotsLeft(event) <= 0 ? 'Fully Booked' : !isJoinable(event) ? 'Sign-ups Closed' : 'Be a Volunteer') }}
-          </button>
-
-          <button
-            v-else
-            class="user-button user-button-outline"
-            type="button"
-            :disabled="busyEventId === event.id"
-            @click="cancelSignup(event.id)"
-          >
-            {{ busyEventId === event.id ? 'Cancelling…' : 'Cancel Signup' }}
-          </button>
         </div>
       </article>
     </div>
